@@ -46,6 +46,17 @@ def _get_schema(dimensions: int):
     ])
 
 
+def _id_filter(ids: list[str]) -> str:
+    """SQL filter matching these chunk ids.
+
+    Ids are string literals, so they go in single quotes (a single quote inside
+    is doubled). Double quotes are identifiers in LanceDB's SQL: newer LanceDB
+    versions read `id IN ("a::0")` as a column named a::0 and the delete fails.
+    """
+    literals = ", ".join("'" + i.replace("'", "''") + "'" for i in ids)
+    return f"id IN ({literals})"
+
+
 def _chunks_to_records(chunks: list[LogseqChunk]) -> list[dict]:
     return [
         {
@@ -167,20 +178,18 @@ class VectorDB:
             return
         # Delete existing rows with same IDs, then insert
         ids = [r["id"] for r in records]
-        id_list = ", ".join(f'"{i}"' for i in ids)
         try:
-            self._table.delete(f"id IN ({id_list})")
-        except Exception:
-            pass  # Table may be empty
+            self._table.delete(_id_filter(ids))
+        except Exception as e:
+            logger.warning(f"Delete before upsert failed: {e}")
         self._table.add(records)
         logger.debug(f"Upserted {len(records)} chunks")
 
     def delete_by_ids(self, ids: list[str]) -> None:
         if not ids:
             return
-        id_list = ", ".join(f'"{i}"' for i in ids)
         try:
-            self._table.delete(f"id IN ({id_list})")
+            self._table.delete(_id_filter(ids))
             logger.debug(f"Deleted {len(ids)} chunks")
         except Exception as e:
             logger.warning(f"Delete failed: {e}")
