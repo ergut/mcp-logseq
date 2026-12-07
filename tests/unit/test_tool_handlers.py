@@ -2042,6 +2042,40 @@ class TestGetBlockToolHandler:
         assert "Leaf block" in result[0].text
 
     @patch.dict("os.environ", {"LOGSEQ_API_TOKEN": "test_token"})
+    @patch("mcp_logseq.tools.logseq.LogSeq")
+    def test_run_tool_without_children_uuid_refs(self, mock_logseq_class):
+        """include_children=false: Logseq returns children as ["uuid", ...] refs.
+
+        The text formatter must render the block itself and skip the refs
+        rather than failing with "'list' object has no attribute 'get'".
+        """
+        mock_api = Mock()
+        mock_api.get_block.return_value = {
+            "id": 45939,
+            "uuid": "6a371a6b-1676-4385-afda-43468c45bc48",
+            "content": "## Status",
+            "properties": {"heading": 2},
+            "format": "markdown",
+            "parent": {"id": 21073},
+            "page": {"id": 21073},
+            "children": [
+                ["uuid", "6a371a6b-9c58-4544-8d2b-eefbf4e77137"],
+                ["uuid", "6b1314e0-5fb4-499c-aeca-ad7ea4f6ba5e"],
+            ],
+        }
+        mock_logseq_class.return_value = mock_api
+
+        handler = GetBlockToolHandler()
+        result = handler.run_tool({
+            "block_uuid": "6a371a6b-1676-4385-afda-43468c45bc48",
+            "include_children": False,
+        })
+
+        assert len(result) == 1
+        assert result[0].text == "- ## Status"
+        assert "Failed to get block" not in result[0].text
+
+    @patch.dict("os.environ", {"LOGSEQ_API_TOKEN": "test_token"})
     def test_run_tool_missing_block_uuid(self):
         """Test that omitting block_uuid raises RuntimeError."""
         handler = GetBlockToolHandler()

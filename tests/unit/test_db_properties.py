@@ -157,6 +157,27 @@ class TestGetBlocksDbProperties:
         assert sorted(queried_block_ids) == [101, 102, 103]
         assert result == {"uuid-block-1": {"Status": "Active"}}
 
+    def test_skips_uuid_ref_children(self, logseq_client):
+        """["uuid", ...] child refs (includeChildren=false) are skipped, root still processed."""
+        block = {
+            "id": 101,
+            "uuid": "uuid-block-1",
+            "content": "Root",
+            "children": [["uuid", "uuid-child-ref"]],
+        }
+
+        def mock_query(query):
+            if '[101 ?a ?v]' in query:
+                return [[":user.property/status-abc", 201]]
+            if ':db/ident' in query:
+                return [[301, ":user.property/status-abc"]]
+            return [[301, "title", "Status"], [201, "title", "Active"]]
+
+        with patch.object(logseq_client, "datascript_query", side_effect=mock_query):
+            result = logseq_client.get_blocks_db_properties([block])
+
+        assert result == {"uuid-block-1": {"Status": "Active"}}
+
     def test_empty_blocks(self, logseq_client):
         """Empty block list returns empty dict."""
         result = logseq_client.get_blocks_db_properties([])
