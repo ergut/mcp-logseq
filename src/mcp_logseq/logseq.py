@@ -848,6 +848,9 @@ class LogSeq:
 
         def collect_attrs(block_list: list[dict]) -> None:
             for block in block_list:
+                # Skip ["uuid", "<uuid>"] child refs (includeChildren=false)
+                if not isinstance(block, dict):
+                    continue
                 block_id = block.get("id")
                 block_uuid = str(block.get("uuid", ""))
                 if block_id and block_uuid:

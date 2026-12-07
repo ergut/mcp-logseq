@@ -335,10 +335,15 @@ class GetPageContentToolHandler(ToolHandler):
                 for key, value in db_properties[block_uuid].items():
                     lines.append(f"{indent}  {key}:: {value}")
 
-        # Process children if we haven't hit the depth limit
+        # Process children if we haven't hit the depth limit.
+        # When a block is fetched with includeChildren=false, Logseq returns
+        # children as ["uuid", "<uuid>"] reference pairs rather than block
+        # dicts; those carry no content to render, so skip them.
         children = block.get("children", [])
         if children and (max_depth == -1 or indent_level < max_depth):
             for child in children:
+                if not isinstance(child, dict):
+                    continue
                 child_lines = GetPageContentToolHandler._format_block_tree(
                     child, indent_level + 1, max_depth, db_properties, uuid_map
                 )
